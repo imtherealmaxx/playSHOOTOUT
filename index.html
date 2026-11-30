@@ -448,7 +448,7 @@ function render(){
       const win=winner==='you',sd=pRes.length>KICKS||cRes.length>KICKS;
       text(win?'You win!':'You lose',W/2,170,54,win?'#3ccf5a':'#ff6a4d');
       text(sum(pRes)+' - '+sum(cRes),W/2,240,46,'#fff');
-      text(sd?'Decided in sudden death.':win?'Clean finish.':'Not your day.',W/2,290,18,'#cfd8e3');
+      text(sd?'Decided in sudden death.':win?'Clinical win.':'Not your day.',W/2,290,18,'#cfd8e3');
     }
   }
   for(const b of buttons())if(state!=='aim'&&state!=='charge'&&state!=='kaim'&&state!=='shot'&&state!=='result'||b.sm)drawBtn(b);
