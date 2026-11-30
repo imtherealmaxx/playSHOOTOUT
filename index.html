@@ -52,45 +52,33 @@ function startMode(m){
 }
 const sum=a=>a.filter(Boolean).length;
 
-/* ---------- sound and effects ---------- */
+/* ---------- recorded sound system ---------- */
 let AC=null,MS=null,muted=false;
 try{muted=localStorage.getItem('pk_muted')==='1'}catch(e){}
-function ac(){if(!AC)try{AC=new (window.AudioContext||window.webkitAudioContext)();MS=AC.createDynamicsCompressor();MS.connect(AC.destination)}catch(e){}return AC}
-function tone(f,d,type,vol,slide){
-  const a=ac();if(!a||muted)return;
-  const o=a.createOscillator(),g=a.createGain(),t=a.currentTime;
-  o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+d);
-  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
-  o.connect(g).connect(MS);o.start(t);o.stop(t+d);
+const soundFiles={kick:'kick.mp3',whistle:'whistle.mp3',net:'net.mp3',save:'save.mp3',miss:'miss.mp3',post:'post.mp3',cheer:'cheer.mp3',groan:'groan.mp3',crowd:'crowd.mp3'};
+const soundCache={}; let soundUnlocked=false, ambience=null;
+function sound(name,volume=1){
+  if(muted)return;
+  const path='sounds/'+soundFiles[name]; if(!soundFiles[name])return;
+  let base=soundCache[name];
+  if(!base){base=new Audio(path);soundCache[name]=base;}
+  try{const a=base.cloneNode();a.volume=clamp(volume,0,1);a.play().catch(()=>{});}catch(e){}
 }
-function noise(d,vol,f0,f1,dl=0){
-  const a=ac();if(!a||muted)return;
-  const n=a.sampleRate*d|0,b=a.createBuffer(1,n,a.sampleRate),c=b.getChannelData(0);
-  for(let i=0;i<n;i++)c[i]=Math.random()*2-1;
-  const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain(),t=a.currentTime+dl;
-  s.buffer=b;f.type='bandpass';f.frequency.setValueAtTime(f0,t);f.frequency.linearRampToValueAtTime(f1,t+d);
-  g.gain.setValueAtTime(vol,t);g.gain.linearRampToValueAtTime(0,t+d);
-  s.connect(f).connect(g).connect(MS);s.start(t);
+function startAmbience(){
+  if(muted||!soundUnlocked||ambience)return;
+  try{ambience=new Audio('sounds/crowd.mp3');ambience.loop=true;ambience.volume=.22;ambience.play().catch(()=>{ambience=null});}catch(e){ambience=null}
 }
-function cheer(vol,d){
-  const a=ac();if(!a||muted)return;
-  const n=a.sampleRate*d|0,b=a.createBuffer(1,n,a.sampleRate),c=b.getChannelData(0);
-  for(let i=0;i<n;i++)c[i]=Math.random()*2-1;
-  const t=a.currentTime,s=a.createBufferSource(),f=a.createBiquadFilter(),f2=a.createBiquadFilter(),g=a.createGain(),l=a.createOscillator(),lg=a.createGain();
-  s.buffer=b;f.type='bandpass';f.Q.value=.7;
-  f.frequency.setValueAtTime(600,t);f.frequency.linearRampToValueAtTime(1500,t+d*.4);f.frequency.linearRampToValueAtTime(900,t+d);
-  f2.type='lowpass';f2.frequency.value=3000;
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.25);g.gain.setValueAtTime(vol,t+d*.35);g.gain.linearRampToValueAtTime(0,t+d);
-  l.frequency.value=6;lg.gain.value=vol*.25;l.connect(lg).connect(g.gain);
-  s.connect(f).connect(f2).connect(g).connect(MS);s.start(t);l.start(t);l.stop(t+d);
-}
+function stopAmbience(){if(ambience){ambience.pause();ambience.currentTime=0;ambience=null}}
+function unlockSounds(){if(soundUnlocked)return;soundUnlocked=true;startAmbience();}
+function setMuted(v){muted=!!v;sv('pk_muted',+muted);if(muted)stopAmbience();else startAmbience();}
+function cheer(vol,d){sound(vol>=1?'cheer':'groan',clamp(vol/2.2,.2,1));}
 const sfx={
-  kick(){tone(150,.1,'sine',.8,50);noise(.05,.5,2200,1200)},
-  whistle(){tone(2600,.25,'sine',.15);setTimeout(()=>tone(2600,.35,'sine',.15),280)},
-  net(){tone(100,.2,'sine',.3,55);for(let i=0;i<14;i++)noise(.05+Math.random()*.05,.6*(1-i/16),4000+Math.random()*3500,2500,i*.035+Math.random()*.02)},
-  save(){noise(.07,1,1200,500);tone(180,.1,'sine',.7,70);noise(.03,.5,3500,2500);noise(.18,.25,800,400,.04)},
-  miss(){noise(.9,.5,700,250)},
-  post(){tone(900,.5,'triangle',.5,650);tone(1400,.35,'sine',.2,1000);noise(.04,.5,3000,2000)}
+  kick(){sound('kick',.85)},
+  whistle(){sound('whistle',.8)},
+  net(){sound('net',1)},
+  save(){sound('save',.9)},
+  miss(){sound('miss',.75)},
+  post(){sound('post',.9)}
 };
 function burst(){for(let i=0;i<70;i++)conf.push({x:Math.random()*W,y:-10-Math.random()*60,vx:(Math.random()-.5)*80,vy:120+Math.random()*180,c:['#ffe14d','#3ccf5a','#5fd4ff','#ff6a4d','#fff'][i%5]})}
 function pickSide(){const w=hist.map(h=>1+h*.6*diff),t=w[0]+w[1]+w[2],r=Math.random()*t;return r<w[0]?-1:r<w[0]+w[1]?0:1}
@@ -125,7 +113,7 @@ function buttons(){
     {x:410,y:225,w:310,h:160,t:'Classic',s:['Take turns shooting and keeping.','Sudden death if it is tied.'],fn:()=>startMode('classic')},
     {x:W-132,y:18,w:112,h:34,t:'Settings',sm:1,fn:()=>{setFrom='menu';state='settings'}}];
   if(state==='settings')return[
-    B(145,'Sound: '+(muted?'Off':'On'),()=>{muted=!muted;sv('pk_muted',+muted)}),
+    B(145,'Sound: '+(muted?'Off':'On'),()=>setMuted(!muted)),
     B(205,'Difficulty: '+DN[diff],()=>{diff=(diff+1)%3;sv('pk_diff',diff)}),
     B(265,'Weather: '+WN[weather],()=>{weather=(weather+1)%3;sv('pk_weather',weather)}),
     B(325,'Time: '+TN[tod],()=>{tod=1-tod;sv('pk_time',tod)}),
@@ -145,7 +133,7 @@ function setAim(p){aim.x=clamp(p.x,120,680);aim.y=clamp(p.y,70,285)}
 cv.addEventListener('pointermove',e=>{if(state==='aim'||state==='charge'||state==='kaim'||state==='shot')setAim(pos(e))});
 cv.addEventListener('pointerdown',e=>{
   try{cv.setPointerCapture(e.pointerId)}catch(_){}
-  const a=ac();if(a&&a.state==='suspended')a.resume();
+  unlockSounds();
   const p=pos(e);
   for(const b of buttons())if(hit(b,p)){b.fn();return}
   if(state==='aim'){setAim(p);state='charge';power=0;pdir=1}
@@ -477,7 +465,7 @@ function render(){
       const win=winner==='you',sd=pRes.length>KICKS||cRes.length>KICKS,col=win?ACC:'#ef4b5c';
       glass(150,70,500,262,24);
       lab('FULLTIME',180,108,'left');
-      text(sum(pRes)+' – '+sum(cRes),180,176,68,'#fff','left');
+      text(sum(pRes)+' â '+sum(cRes),180,176,68,'#fff','left');
       glass(498,112,122,36,18,win?'rgba(46,230,166,.14)':'rgba(239,75,92,.14)',col);
       text(win?'YOU WIN':'YOU LOSE',559,136,14,col);
       [['You',pRes,ACC],['CPU',cRes,'#ef4b5c']].forEach((r,i)=>{
