@@ -446,7 +446,7 @@ function render(){
       text('Settings',W/2,100,52,'#fff');
     }else{
       const win=winner==='you',sd=pRes.length>KICKS||cRes.length>KICKS;
-      text(win?'You win!':'You lose',W/2,170,54,win?'#3ccf5a':'#ff6a4d');
+      text(win?'You win!':'You lose.',W/2,170,54,win?'#3ccf5a':'#ff6a4d');
       text(sum(pRes)+' - '+sum(cRes),W/2,240,46,'#fff');
       text(sd?'Decided in sudden death.':win?'Clinical win.':'Not your day.',W/2,290,18,'#cfd8e3');
     }
