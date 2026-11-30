@@ -18,7 +18,7 @@ p{margin:0;text-align:center;padding:0 8px}
 </head>
 <body>
 <canvas id="c"></canvas>
-<p>Shooting: move to aim, hold to charge, release to shoot. Keeping: tap where you want to dive.</p>
+<p>Shooting: drag to aim, hold to charge, release to shoot. Keeping: tap/click where you want to dive.</p>
 <script>
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 const W=800,H=500,GL=200,GR=600,GT=120,GB=260,KICKS=5,ACC='#2ee6a6';
@@ -476,7 +476,7 @@ function render(){
     }else{
       const win=winner==='you',sd=pRes.length>KICKS||cRes.length>KICKS,col=win?ACC:'#ef4b5c';
       glass(150,70,500,262,24);
-      lab('FULL TIME',180,108,'left');
+      lab('FULLTIME',180,108,'left');
       text(sum(pRes)+' – '+sum(cRes),180,176,68,'#fff','left');
       glass(498,112,122,36,18,win?'rgba(46,230,166,.14)':'rgba(239,75,92,.14)',col);
       text(win?'YOU WIN':'YOU LOSE',559,136,14,col);
@@ -486,7 +486,7 @@ function render(){
         ctx.fillStyle='rgba(255,255,255,.08)';ctx.beginPath();ctx.roundRect(180,y+10,440,10,5);ctx.fill();
         ctx.fillStyle=r[2];ctx.beginPath();ctx.roundRect(180,y+10,Math.max(10,440*f),10,5);ctx.fill();
       });
-      text(sd?'Decided in sudden death.':win?'Clean finish.':'Not your day.',180,318,14,'#8a8fa3','left');
+      text(sd?'Decided in sudden death.':win?'Clinical win.':'Not your day.',180,318,14,'#8a8fa3','left');
     }
   }
   for(const b of buttons())if(state!=='aim'&&state!=='charge'&&state!=='kaim'&&state!=='shot'&&state!=='result'||b.sm)drawBtn(b);
