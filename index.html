@@ -211,8 +211,8 @@ function buttons(){
     B(255,'Settings',()=>{setFrom='pause';state='settings'},290,220,50),
     B(320,'Quit to menu',()=>{state=mode==='classic'?'quitconfirm':'menu'},290,220,50)];
   if(state==='quitconfirm')return[
-    B(300,'RESUME',()=>{state=resumeState},255,290,50),
-    B(364,'QUIT TO MENU',forfeit,255,290,50)];
+    B(300,'Resume',()=>{state=resumeState},255,290,50),
+    B(364,'Quit to menu',forfeit,255,290,50)];
   if(state==='over')return[
     {x:210,y:350,w:180,h:50,t:'Play again',fn:()=>startMode('classic')},
     {x:410,y:350,w:180,h:50,t:'Menu',fn:()=>{state='menu'}}];
