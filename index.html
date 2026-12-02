@@ -39,15 +39,15 @@ const saveSt=()=>{try{localStorage.setItem('pk_stats',JSON.stringify(st))}catch(
 
 /* ---------- achievements ---------- */
 const ACHS=[
-  {id:'perfect',e:'🏆',t:'Perfect Penalty',d:'Score all 5 of your kicks without a miss in a Classic shootout.'},
-  {id:'untouchable',e:'🥇',t:'Untouchable',d:'Score 10 penalties in a row.'},
-  {id:'deadeye',e:'🎯',t:'Deadeye',d:'Score 3 penalties in the top corner.'},
-  {id:'shotstopper',e:'🧤',t:'Shot Stopper',d:'Save 5 penalties in a single session.'},
-  {id:'quickfire',e:'⚡',t:'Quickfire',d:'Win a Classic shootout in 40 seconds or less.'},
-  {id:'goat',e:'👑',t:'The GOAT',d:'Win 50 Classic shootouts.'},
-  {id:'icecold',e:'🥶',t:'Ice Cold',d:'Score the penalty that wins a shootout.'},
-  {id:'hotstreak',e:'🔥',t:'Hot Streak',d:'Score 5 penalties in a row.'},
-  {id:'veteran',e:'🎖️',t:'Veteran',d:'Play 100 Classic shootouts.'}
+  {id:'perfect',e:'\ud83c\udfc6',t:'Perfect Penalty',d:'Score all 5 of your kicks without a miss in a Classic shootout.'},
+  {id:'untouchable',e:'\ud83e\udd47',t:'Untouchable',d:'Score 10 penalties in a row.'},
+  {id:'deadeye',e:'\ud83c\udfaf',t:'Deadeye',d:'Score 3 penalties in the top corner.'},
+  {id:'shotstopper',e:'\ud83e\udde4',t:'Shot Stopper',d:'Save 5 penalties in a single session.'},
+  {id:'quickfire',e:'\u26a1',t:'Quickfire',d:'Win a Classic shootout in 40 seconds or less.'},
+  {id:'goat',e:'\ud83d\udc51',t:'The GOAT',d:'Win 50 Classic shootouts.'},
+  {id:'icecold',e:'\ud83e\udd76',t:'Ice Cold',d:'Score the penalty that wins a shootout.'},
+  {id:'hotstreak',e:'\ud83d\udd25',t:'Hot Streak',d:'Score 5 penalties in a row.'},
+  {id:'veteran',e:'\ud83c\udf96\ufe0f',t:'Veteran',d:'Play 100 Classic shootouts.'}
 ];
 const CLASSIC_ONLY=['perfect','quickfire','goat','icecold','veteran'];
 let ach={topCorner:0,bestStreak:0,bestSaves:0,bestTime:null,wins:null,played:null,unlocked:{}};
@@ -303,10 +303,11 @@ function wxStep(dt){
     if(q.y>H){q.y=-10;q.x=Math.random()*W}if(q.x<-10)q.x=W+10;
   }
 }
+function isFrozen(){return state==='pause'||(state==='settings'&&setFrom==='pause')}
 function update(dt){
-  tm+=dt;
   if(toastT>0){toastT-=dt;if(toastT<=0){toastT=0;toast=null}}
-  if(state==='pause')return;
+  if(isFrozen())return;
+  tm+=dt;
   wxStep(dt);
   if(state==='settings')return;
   if(state==='charge'){
@@ -553,7 +554,7 @@ function drawBtn(b){
   glass(b.x,b.y,b.w,b.h,b.h/2,pri?ACC:b.sm?'rgba(8,10,16,.6)':null,pri?ACC:null);
   text(b.t,b.x+b.w/2,b.y+b.h/2+(b.sm?5:7),b.sm?13:20,pri?'#04130d':'#fff');
 }
-function draw(){ctx.save();if(shake>0)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);render();ctx.restore()}
+function draw(){ctx.save();if(shake>0&&!isFrozen())ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);render();ctx.restore()}
 function light(){
   if(tod){
     const g=ctx.createRadialGradient(400,300,60,400,300,520);
@@ -585,7 +586,7 @@ function render(){
     text(msg[0],W/2,358,46,c);
   }
   if(['menu','over','pause','settings','modeselect','accolades'].includes(state)){
-    ctx.fillStyle=state==='settings'?'rgba(0,0,0,.6)':'rgba(0,0,0,.92)';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='rgba(0,0,0,.92)';ctx.fillRect(0,0,W,H);
     if(state==='menu'){
       glass(W/2-80,64,160,28,14,'rgba(46,230,166,.12)','rgba(46,230,166,.4)');
       lab('PENALTY GAME',W/2,83,'center',ACC);
