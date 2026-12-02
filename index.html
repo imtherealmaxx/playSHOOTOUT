@@ -124,22 +124,34 @@ const sum=a=>a.filter(Boolean).length;
 let AC=null,MS=null,muted=false;
 try{muted=localStorage.getItem('pk_muted')==='1'}catch(e){}
 const soundFiles={kick:'kick.mp3',whistle:'whistle.mp3',net:'net.mp3',save:'save.mp3',miss:'miss.mp3',post:'post.mp3',cheer:'cheer.mp3',groan:'groan.mp3',crowd:'crowd.mp3'};
-const soundCache={}; let soundUnlocked=false, ambience=null;
+const soundCache={},sbuf={};let soundUnlocked=false,ambience=null;
+try{AC=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'})}catch(e){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e2){AC=null}}
+async function loadSounds(){
+  if(!AC)return;
+  await Promise.all(Object.keys(soundFiles).filter(k=>k!=='crowd').map(async k=>{
+    try{const r=await fetch('sounds/'+soundFiles[k]);sbuf[k]=await AC.decodeAudioData(await r.arrayBuffer())}catch(e){}
+  }));
+}
+loadSounds();
 function sound(name,volume=1){
-  if(muted)return;
-  const path='sounds/'+soundFiles[name]; if(!soundFiles[name])return;
+  if(muted||!soundFiles[name])return;
+  if(AC&&sbuf[name]){
+    if(AC.state==='suspended')AC.resume();
+    const s=AC.createBufferSource(),g=AC.createGain();
+    s.buffer=sbuf[name];g.gain.value=clamp(volume,0,1);s.connect(g);g.connect(AC.destination);s.start(0);return;
+  }
   let base=soundCache[name];
-  if(!base){base=new Audio(path);soundCache[name]=base;}
-  try{const a=base.cloneNode();a.volume=clamp(volume,0,1);a.play().catch(()=>{});}catch(e){}
+  if(!base){base=new Audio('sounds/'+soundFiles[name]);soundCache[name]=base}
+  try{const a=base.cloneNode();a.volume=clamp(volume,0,1);a.play().catch(()=>{})}catch(e){}
 }
 function startAmbience(){
   if(muted||!soundUnlocked||ambience)return;
   try{ambience=new Audio('sounds/crowd.mp3');ambience.loop=true;ambience.volume=.22;ambience.play().catch(()=>{ambience=null});}catch(e){ambience=null}
 }
 function stopAmbience(){if(ambience){ambience.pause();ambience.currentTime=0;ambience=null}}
-function unlockSounds(){if(soundUnlocked)return;soundUnlocked=true;startAmbience();}
+function unlockSounds(){if(AC){if(AC.state==='suspended')AC.resume();try{const b=AC.createBuffer(1,1,22050),n=AC.createBufferSource();n.buffer=b;n.connect(AC.destination);n.start(0)}catch(e){}}if(soundUnlocked)return;soundUnlocked=true;startAmbience();}
 function setMuted(v){muted=!!v;sv('pk_muted',+muted);if(muted)stopAmbience();else startAmbience();}
-function cheer(vol,d){sound(vol>=1?'cheer':'groan',clamp(vol/2.2,.2,1));}
+function cheer(isCheer,vol){sound(isCheer?'cheer':'groan',vol)}
 const sfx={
   kick(){sound('kick',.85)},
   whistle(){sound('whistle',.8)},
@@ -152,8 +164,8 @@ function burst(){for(let i=0;i<70;i++)conf.push({x:Math.random()*W,y:-10-Math.ra
 function pickSide(){const w=hist.map(h=>1+h*.6*diff),t=w[0]+w[1]+w[2],r=Math.random()*t;return r<w[0]?-1:r<w[0]+w[1]?0:1}
 
 /* ---------- shootout rules ---------- */
-function checkEnd(){
-  const pK=pRes.length,cK=cRes.length,pS=sum(pRes),cS=sum(cRes);
+function checkEnd(P=pRes,C=cRes){
+  const pK=P.length,cK=C.length,pS=sum(P),cS=sum(C);
   if(pK<=KICKS&&cK<=KICKS){
     if(pS>cS+(KICKS-cK))return'you';
     if(cS>pS+(KICKS-pK))return'cpu';
@@ -211,8 +223,8 @@ function buttons(){
     B(255,'Settings',()=>{setFrom='pause';state='settings'},290,220,50),
     B(320,'Quit to menu',()=>{state=mode==='classic'?'quitconfirm':'menu'},290,220,50)];
   if(state==='quitconfirm')return[
-    B(300,'Resume',()=>{state=resumeState},255,290,50),
-    B(364,'Quit to menu',forfeit,255,290,50)];
+    B(300,'RESUME',()=>{state=resumeState},255,290,50),
+    B(364,'QUIT TO MENU',forfeit,255,290,50)];
   if(state==='over')return[
     {x:210,y:350,w:180,h:50,t:'Play again',fn:()=>startMode('classic')},
     {x:410,y:350,w:180,h:50,t:'Menu',fn:()=>{state='menu'}}];
@@ -269,15 +281,33 @@ function cpuKick(){
   if(Math.random()<.08)tx=Math.random()<.5?GL-30:GR+30;
   shot={t:-.25,T:[.7,.55,.42][diff]+Math.random()*.25,tx,ty};state='shot';
 }
-function resolve(){
-  const {tx,ty}=shot,kx=keeper.x,ky=keeper.y;
-  const dv=Math.abs(kx-400)>40,rx=dv?70:45,ry=dv?50:65;
-  const saved=((tx-kx)/rx)**2+((ty-ky)/ry)**2<1;
+function leadT(){return AC?clamp((AC.outputLatency||0)+(AC.baseLatency||0),.015,.12):.04}
+function poseAt(d){
+  if(!dive)return{x:keeper.x,y:keeper.y};
+  const kt=clamp((dive.t+d)/.35,0,1),e=1-(1-kt)**2;
+  return{x:lerp(400,dive.kx,e),y:lerp(205,dive.ky,e)};
+}
+function judge(){
+  const {tx,ty}=shot,p=poseAt(Math.max(0,shot.T-shot.t));
+  const dv=Math.abs(p.x-400)>40,rx=dv?70:45,ry=dv?50:65;
+  const saved=((tx-p.x)/rx)**2+((ty-p.y)/ry)**2<1;
   const post=((Math.abs(tx-GL)<9||Math.abs(tx-GR)<9)&&ty>GT-9&&ty<GB)||(Math.abs(ty-GT)<9&&tx>GL-9&&tx<GR+9);
   const inGoal=tx>GL&&tx<GR&&ty>GT&&ty<GB+10;
-  if(post){outcome='POST!';ball.vx=tx<400?-110:110;ball.vy=40}
-  else if(inGoal&&saved){outcome='SAVED!';ball.vx=(Math.random()-.5)*320;ball.vy=-80}
-  else if(inGoal){outcome='GOAL!';ball.vx=(tx-400)*.04;ball.vy=14}
+  return post?'POST!':inGoal&&saved?'SAVED!':inGoal?'GOAL!':'MISSED!';
+}
+function playImpact(o){
+  shot.sp=1;
+  if(o==='POST!')sfx.post();else if(o==='GOAL!')sfx.net();else if(o==='SAVED!')sfx.save();else sfx.miss();
+  const keep=role==='keep',goal=o==='GOAL!';
+  let fin='';
+  if(mode==='classic')fin=checkEnd(keep?pRes:[...pRes,goal],keep?[...cRes,goal]:cRes);
+  cheer(keep?!goal:goal,fin==='you'?1:fin?.8:.6);
+}
+function resolve(){
+  const {tx,ty}=shot,o=shot.j||judge();
+  if(o==='POST!'){outcome='POST!';ball.vx=tx<400?-110:110;ball.vy=40}
+  else if(o==='SAVED!'){outcome='SAVED!';ball.vx=(Math.random()-.5)*320;ball.vy=-80}
+  else if(o==='GOAL!'){outcome='GOAL!';ball.vx=(tx-400)*.04;ball.vy=14}
   else{outcome='MISSED!';ball.vx=(tx-400)*.5;ball.vy=ty<GT?-120:0}
   const goal=outcome==='GOAL!',keep=role==='keep',gd=keep?(outcome==='SAVED!'||outcome==='MISSED!'):goal;
   const M=keep?{'GOAL!':['CONCEDED','#ff6a4d'],'SAVED!':['WHAT A SAVE!','#3ccf5a'],'POST!':['OFF THE POST!','#ffe14d'],'MISSED!':['THEY MISSED!','#3ccf5a']}
@@ -295,10 +325,7 @@ function resolve(){
   if(goal)ripple={x:tx,y:ty,t:0};
   const fin=mode==='classic'?checkEnd():'';
   trackAchievements(keep,goal,tx,ty,outcome,fin);
-  if(outcome==='POST!')sfx.post();else if(goal)sfx.net();else if(outcome==='SAVED!')sfx.save();else sfx.miss();
-  if(fin)cheer(fin==='you'?2.2:1,fin==='you'?3.4:2.4);
-  else if(goal)cheer(1.1,1.8);
-  else if(outcome==='SAVED!')cheer(.45,1.3);
+  if(!shot.sp)playImpact(outcome);
   if(good&&goal)burst();
   shake=goal?8:outcome==='SAVED!'?6:outcome==='POST!'?5:0;
   if(navigator.vibrate)navigator.vibrate(goal?[40,30,40]:outcome==='SAVED!'?60:20);
@@ -336,9 +363,11 @@ function update(dt){
   }
   if(state==='shot'){
     shot.t+=dt;
-    if(shot.t>=0&&!shot.k){shot.k=1;sfx.kick()}
+    const lead=leadT();
+    if(shot.t>=-lead&&!shot.k){shot.k=1;sfx.kick()}
     const u=Math.min(Math.max(shot.t,0)/shot.T,1);
     ball.x=lerp(400,shot.tx,u);ball.y=lerp(430,shot.ty,u);ball.s=lerp(1,.5,u);ball.r+=dt*14;
+    if(!shot.j&&shot.t>=shot.T-lead){shot.j=judge();playImpact(shot.j)}
     if(u>=1)resolve();
   }
   if(state==='result'){
@@ -373,7 +402,7 @@ function drawBall(){
 function drawTaker(){
   const col=role==='shoot'?'#2f6bff':'#e23b3b';
   const run=state==='shot'?Math.max(0,-shot.t)/.25:0;
-  const sw=state==='shot'&&shot.t>0&&shot.t<.25?Math.sin(shot.t/.25*Math.PI):0;
+  const sw=state==='shot'&&shot.t>-.125&&shot.t<.125?Math.sin((shot.t+.125)/.25*Math.PI):0;
   ctx.save();ctx.translate(335-40*run,486);ctx.scale(1.15,1.15);
   const leg=(x,s)=>{
     ctx.save();ctx.translate(x,-34);ctx.scale(1,s);
