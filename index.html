@@ -50,18 +50,19 @@ const ACHS=[
   {id:'veteran',e:'🎖️',t:'Veteran',d:'Play 100 Classic shootouts.'}
 ];
 const CLASSIC_ONLY=['perfect','quickfire','goat','icecold','veteran'];
-let ach={topCorner:0,bestStreak:0,bestSaves:0,bestTime:null,unlocked:{}};
+let ach={topCorner:0,bestStreak:0,bestSaves:0,bestTime:null,wins:null,played:null,unlocked:{}};
 try{const sv2=JSON.parse(localStorage.getItem('pk_ach'));if(sv2){Object.assign(ach,sv2);ach.unlocked=sv2.unlocked||{}}}catch(e){}
 const saveAch=()=>{try{localStorage.setItem('pk_ach',JSON.stringify(ach))}catch(e){}};
+if(ach.wins==null){ach.wins=st.w;ach.played=st.w+st.l}
 const countUnlocked=()=>ACHS.filter(a=>ach.unlocked[a.id]).length;
 function achProgress(id){
   switch(id){
     case'untouchable':return[ach.bestStreak,10];
     case'deadeye':return[ach.topCorner,3];
     case'shotstopper':return[ach.bestSaves,5];
-    case'goat':return[Math.min(st.w,50),50];
+    case'goat':return[Math.min(ach.wins,50),50];
     case'hotstreak':return[ach.bestStreak,5];
-    case'veteran':return[Math.min(st.w+st.l,100),100];
+    case'veteran':return[Math.min(ach.played,100),100];
     case'perfect':return[ach.unlocked.perfect?1:0,1];
     case'icecold':return[ach.unlocked.icecold?1:0,1];
     case'quickfire':{
@@ -78,10 +79,12 @@ function unlockAch(id){
   ach.unlocked[id]=true;saveAch();
   const a=ACHS.find(x=>x.id===id);if(a)showToast(a);
 }
-let shotStreak=0,ppCount=0,ppOk=true,sessionSaves=0,matchStartTime=0;
+let shotStreak=0,ppCount=0,ppOk=true,sessionSaves=0,matchStartTime=0,easyUsed=false;
+const achOK=()=>!easyUsed&&diff>0;
 function startPerfectWindow(){ppCount=0;ppOk=true}
 function startSaveSession(){sessionSaves=0}
 function trackAchievements(keep,goal,tx,ty,outcome,fin){
+  if(!achOK()){shotStreak=0;ppOk=false;sessionSaves=0;return}
   if(!keep){
     if(goal){
       shotStreak++;
@@ -111,7 +114,7 @@ function resetBall(){
 }
 function startMode(m){
   mode=m;role='shoot';pRes=[];cRes=[];goals=0;total=0;streak=0;winner='';hist=[0,0,0];conf=[];
-  startPerfectWindow();startSaveSession();
+  easyUsed=diff===0;startPerfectWindow();startSaveSession();
   if(m==='classic'){sfx.whistle();matchStartTime=performance.now();}
   resetBall();if(m==='endless')nextTurn();else{setNum();state='aim'}
 }
@@ -166,12 +169,15 @@ function nextTurn(){
   if(winner){
     state='over';
     if(winner==='you')st.w++;else st.l++;saveSt();
-    if(st.w>=50)unlockAch('goat');
-    if(st.w+st.l>=100)unlockAch('veteran');
-    if(winner==='you'){
-      const t=(performance.now()-matchStartTime)/1000;
-      if(ach.bestTime==null||t<ach.bestTime){ach.bestTime=t;saveAch()}
-      if(t<=40)unlockAch('quickfire');
+    if(achOK()){
+      ach.played++;if(winner==='you')ach.wins++;saveAch();
+      if(ach.wins>=50)unlockAch('goat');
+      if(ach.played>=100)unlockAch('veteran');
+      if(winner==='you'){
+        const t=(performance.now()-matchStartTime)/1000;
+        if(ach.bestTime==null||t<ach.bestTime){ach.bestTime=t;saveAch()}
+        if(t<=40)unlockAch('quickfire');
+      }
     }
     return;
   }
@@ -196,7 +202,7 @@ function buttons(){
     {x:16,y:16,w:92,h:32,t:'Back',sm:1,fn:()=>{state='menu'}}];
   if(state==='settings')return[
     B(145,'Sound: '+(muted?'Off':'On'),()=>setMuted(!muted)),
-    B(205,'Difficulty: '+DN[diff],()=>{diff=(diff+1)%3;sv('pk_diff',diff)}),
+    B(205,'Difficulty: '+DN[diff],()=>{diff=(diff+1)%3;sv('pk_diff',diff);if(diff===0)easyUsed=true}),
     B(265,'Weather: '+WN[weather],()=>{weather=(weather+1)%3;sv('pk_weather',weather)}),
     B(325,'Time: '+TN[tod],()=>{tod=1-tod;sv('pk_time',tod)}),
     B(395,'Back',()=>{state=setFrom},310,180,46)];
@@ -454,7 +460,7 @@ function wrap(txt,x,y,maxW,lh,size,color){
   lines.forEach((l,i)=>text(l,x,y+i*lh,size,color,'left'));
 }
 function drawAccolades(){
-  lab('ACCOLADES',24,46,'left',ACC);
+  lab('ACCOLADES',W/2,46,'center',ACC);
   text(countUnlocked()+' / '+ACHS.length+' unlocked',W-24,46,16,'#9aa3b2','right');
   const cols=3,cw=246,ch=118,gx=16,gy=14,sx=20,sy=66;
   ACHS.forEach((a,i)=>{
@@ -478,6 +484,9 @@ function drawAccolades(){
       text(unlocked?'UNLOCKED':'LOCKED',x+cw-16,y+ch-18,11,unlocked?ACC:'#5a6276','right');
     }
   });
+  const warn=diff===0;
+  glass(W/2-235,456,470,30,15,warn?'rgba(255,209,102,.12)':'rgba(255,255,255,.04)',warn?'rgba(255,209,102,.5)':'rgba(255,255,255,.14)');
+  lab('ACCOLADES CANNOT BE ACHIEVED ON EASY MODE',W/2,475,'center',warn?'#ffd166':'#8a8fa3');
 }
 function drawToast(){
   if(!toast)return;
