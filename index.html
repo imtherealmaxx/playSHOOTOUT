@@ -209,7 +209,10 @@ function buttons(){
   if(state==='pause')return[
     B(190,'Resume',()=>{state=resumeState},290,220,50),
     B(255,'Settings',()=>{setFrom='pause';state='settings'},290,220,50),
-    B(320,'Quit to menu',()=>{state='menu'},290,220,50)];
+    B(320,'Quit to menu',()=>{state=mode==='classic'?'quitconfirm':'menu'},290,220,50)];
+  if(state==='quitconfirm')return[
+    B(300,'RESUME',()=>{state=resumeState},255,290,50),
+    B(364,'QUIT TO MENU',forfeit,255,290,50)];
   if(state==='over')return[
     {x:210,y:350,w:180,h:50,t:'Play again',fn:()=>startMode('classic')},
     {x:410,y:350,w:180,h:50,t:'Menu',fn:()=>{state='menu'}}];
@@ -232,8 +235,15 @@ cv.addEventListener('pointerdown',e=>{
 cv.addEventListener('pointerup',()=>{if(state==='charge')kick()});
 cv.addEventListener('pointercancel',()=>{if(state==='charge')state='aim'});
 
+function forfeit(){
+  st.l++;saveSt();
+  shotStreak=0;streak=0;
+  if(achOK()){ach.played++;saveAch()}
+  winner='';state='menu';
+}
 function togglePause(){
-  if(state==='pause')state=resumeState;
+  if(state==='quitconfirm')state='pause';
+  else if(state==='pause')state=resumeState;
   else if(state==='settings'&&setFrom==='pause')state='pause';
   else if(['aim','charge','kaim','shot','result'].includes(state)){resumeState=state==='charge'?'aim':state;state='pause'}
 }
@@ -303,7 +313,7 @@ function wxStep(dt){
     if(q.y>H){q.y=-10;q.x=Math.random()*W}if(q.x<-10)q.x=W+10;
   }
 }
-function isFrozen(){return state==='pause'||(state==='settings'&&setFrom==='pause')}
+function isFrozen(){return state==='pause'||state==='quitconfirm'||(state==='settings'&&setFrom==='pause')}
 function update(dt){
   if(toastT>0){toastT-=dt;if(toastT<=0){toastT=0;toast=null}}
   if(isFrozen())return;
@@ -550,7 +560,7 @@ function drawBtn(b){
     text(p[1],b.x+b.w-22,b.y+b.h/2+6,18,ACC,'right');
     return;
   }
-  const pri=b.t==='Resume'||b.t==='Play again';
+  const pri=b.t==='Resume'||b.t==='RESUME'||b.t==='Play again';
   glass(b.x,b.y,b.w,b.h,b.h/2,pri?ACC:b.sm?'rgba(8,10,16,.6)':null,pri?ACC:null);
   text(b.t,b.x+b.w/2,b.y+b.h/2+(b.sm?5:7),b.sm?13:20,pri?'#04130d':'#fff');
 }
@@ -585,7 +595,7 @@ function render(){
     ctx.globalAlpha=.55;ctx.strokeStyle=c;ctx.lineWidth=2;ctx.stroke();ctx.restore();
     text(msg[0],W/2,358,46,c);
   }
-  if(['menu','over','pause','settings','modeselect','accolades'].includes(state)){
+  if(['menu','over','pause','settings','modeselect','accolades','quitconfirm'].includes(state)){
     ctx.fillStyle='rgba(0,0,0,.92)';ctx.fillRect(0,0,W,H);
     if(state==='menu'){
       glass(W/2-80,64,160,28,14,'rgba(46,230,166,.12)','rgba(46,230,166,.4)');
@@ -596,6 +606,12 @@ function render(){
         const x=80+i*218;glass(x,402,202,60,16);
         text(''+t[1],x+18,441,26,'#fff','left');lab(t[0].toUpperCase(),x+188,440,'right');
       });
+    }else if(state==='quitconfirm'){
+      glass(215,95,370,345,24);
+      text('Quit match?',W/2,160,40,'#fff');
+      text('Quitting a Classic match counts',W/2,205,15,'#9aa3b2');
+      text('as a loss and ends your current',W/2,227,15,'#9aa3b2');
+      text('streak.',W/2,249,15,'#9aa3b2');
     }else if(state==='pause'){
       text('Paused',W/2,150,60,'#fff');
     }else if(state==='settings'){
