@@ -54,6 +54,7 @@ let ach={topCorner:0,bestStreak:0,bestSaves:0,bestTime:null,wins:null,played:nul
 try{const sv2=JSON.parse(localStorage.getItem('pk_ach'));if(sv2){Object.assign(ach,sv2);ach.unlocked=sv2.unlocked||{}}}catch(e){}
 const saveAch=()=>{try{localStorage.setItem('pk_ach',JSON.stringify(ach))}catch(e){}};
 if(ach.wins==null){ach.wins=st.w;ach.played=st.w+st.l}
+if(ach.tv!==2){ach.bestTime=null;ach.tv=2}
 const countUnlocked=()=>ACHS.filter(a=>ach.unlocked[a.id]).length;
 function achProgress(id){
   switch(id){
@@ -79,7 +80,7 @@ function unlockAch(id){
   ach.unlocked[id]=true;saveAch();
   const a=ACHS.find(x=>x.id===id);if(a)showToast(a);
 }
-let shotStreak=0,ppCount=0,ppOk=true,sessionSaves=0,matchStartTime=0,easyUsed=false;
+let shotStreak=0,ppCount=0,ppOk=true,sessionSaves=0,matchTime=0,finalTime=null,matchRun=false,easyUsed=false;
 const achOK=()=>!easyUsed&&diff>0;
 function startPerfectWindow(){ppCount=0;ppOk=true}
 function startSaveSession(){sessionSaves=0}
@@ -115,7 +116,7 @@ function resetBall(){
 function startMode(m){
   mode=m;role='shoot';pRes=[];cRes=[];goals=0;total=0;streak=0;winner='';hist=[0,0,0];conf=[];
   easyUsed=diff===0;startPerfectWindow();startSaveSession();
-  if(m==='classic'){sfx.whistle();matchStartTime=performance.now();}
+  if(m==='classic'){sfx.whistle();matchTime=0;finalTime=null;matchRun=false;}
   resetBall();if(m==='endless')nextTurn();else{setNum();state='aim'}
 }
 const sum=a=>a.filter(Boolean).length;
@@ -186,7 +187,7 @@ function nextTurn(){
       if(ach.wins>=50)unlockAch('goat');
       if(ach.played>=100)unlockAch('veteran');
       if(winner==='you'){
-        const t=(performance.now()-matchStartTime)/1000;
+        const t=finalTime!=null?finalTime:matchTime;
         if(ach.bestTime==null||t<ach.bestTime){ach.bestTime=t;saveAch()}
         if(t<=40)unlockAch('quickfire');
       }
@@ -263,6 +264,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='p'||e.key==='P')tog
 
 /* ---------- shots ---------- */
 function kick(){
+  if(mode==='classic')matchRun=true;
   const p=power,T=1.0-0.6*p;
   const err=p>0.85?(p-0.85)/0.15*100:0;
   const tx=aim.x+(Math.random()-.5)*2*(err+6);
@@ -324,6 +326,7 @@ function resolve(){
   if(keep&&outcome==='SAVED!'){st.s++;saveSt()}
   if(goal)ripple={x:tx,y:ty,t:0};
   const fin=mode==='classic'?checkEnd():'';
+  if(fin&&matchRun){matchRun=false;finalTime=matchTime}
   trackAchievements(keep,goal,tx,ty,outcome,fin);
   if(!shot.sp)playImpact(outcome);
   if(good&&goal)burst();
@@ -345,6 +348,7 @@ function update(dt){
   if(toastT>0){toastT-=dt;if(toastT<=0){toastT=0;toast=null}}
   if(isFrozen())return;
   tm+=dt;
+  if(matchRun&&['aim','charge','kaim','shot','result'].includes(state))matchTime+=dt;
   wxStep(dt);
   if(state==='settings')return;
   if(state==='charge'){
