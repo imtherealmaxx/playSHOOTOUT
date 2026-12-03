@@ -43,7 +43,7 @@ const ACHS=[
   {id:'untouchable',e:'\ud83e\udd47',t:'Untouchable',d:'Score 10 penalties in a row.'},
   {id:'deadeye',e:'\ud83c\udfaf',t:'Deadeye',d:'Score 3 penalties in the top corner.'},
   {id:'shotstopper',e:'\ud83e\udde4',t:'Shot Stopper',d:'Save 5 penalties in a single session.'},
-  {id:'quickfire',e:'\u26a1',t:'Quickfire',d:'Win a Classic shootout in 40 seconds or less.'},
+  {id:'quickfire',e:'\u26a1',t:'Quickfire',d:'Win a Classic shootout in 30 seconds or less.'},
   {id:'goat',e:'\ud83d\udc51',t:'The GOAT',d:'Win 50 Classic shootouts.'},
   {id:'icecold',e:'\ud83e\udd76',t:'Ice Cold',d:'Score the penalty that wins a shootout.'},
   {id:'hotstreak',e:'\ud83d\udd25',t:'Hot Streak',d:'Score 5 penalties in a row.'},
@@ -67,8 +67,10 @@ function achProgress(id){
     case'perfect':return[ach.unlocked.perfect?1:0,1];
     case'icecold':return[ach.unlocked.icecold?1:0,1];
     case'quickfire':{
-      if(ach.bestTime==null)return ach.unlocked.quickfire?[1,1,'40/40s']:[0,1,'--/40s'];
-      const c=Math.ceil(ach.bestTime);return[40/c,1,c+'/40s'];
+      if(ach.bestTime==null)return ach.unlocked.quickfire?[1,1,'30/30s']:[0,1,'--/30s'];
+      const c=Math.ceil(ach.bestTime);
+      if(ach.unlocked.quickfire&&c>30)return[1,1,'30/30s'];
+      return[30/c,1,c+'/30s'];
     }
     default:return null;
   }
@@ -80,7 +82,7 @@ function unlockAch(id){
   ach.unlocked[id]=true;saveAch();
   const a=ACHS.find(x=>x.id===id);if(a)showToast(a);
 }
-let shotStreak=0,ppCount=0,ppOk=true,sessionSaves=0,matchTime=0,finalTime=null,matchRun=false,easyUsed=false;
+let crowdJump=false,shotStreak=0,ppCount=0,ppOk=true,sessionSaves=0,matchTime=0,finalTime=null,matchRun=false,easyUsed=false;
 const achOK=()=>!easyUsed&&diff>0;
 function startPerfectWindow(){ppCount=0;ppOk=true}
 function startSaveSession(){sessionSaves=0}
@@ -111,7 +113,7 @@ for(let i=0;i<420;i++)crowd.push({x:Math.random()*W,y:8+Math.random()*80,c:['#e8
 function resetBall(){
   ball={x:400,y:430,s:1,r:0,vx:0,vy:0,a:1};
   keeper={x:400,y:205,rot:0};
-  shot=null;dive=null;outcome='';
+  shot=null;dive=null;outcome='';crowdJump=false;
 }
 function startMode(m){
   mode=m;role='shoot';pRes=[];cRes=[];goals=0;total=0;streak=0;winner='';hist=[0,0,0];conf=[];
@@ -202,7 +204,7 @@ function nextTurn(){
       if(winner==='you'){
         const t=finalTime!=null?finalTime:matchTime;
         if(ach.bestTime==null||t<ach.bestTime){ach.bestTime=t;saveAch()}
-        if(t<=40)unlockAch('quickfire');
+        if(t<=30)unlockAch('quickfire');
       }
     }
     return;
@@ -342,6 +344,7 @@ function resolve(){
   if(fin&&matchRun){matchRun=false;finalTime=matchTime}
   trackAchievements(keep,goal,tx,ty,outcome,fin);
   if(!shot.sp)playImpact(outcome);
+  crowdJump=role==='shoot'?outcome==='GOAL!':outcome!=='GOAL!';
   if(good&&goal)burst();
   shake=goal?8:outcome==='SAVED!'?6:outcome==='POST!'?5:0;
   if(navigator.vibrate)navigator.vibrate(goal?[40,30,40]:outcome==='SAVED!'?60:20);
@@ -476,7 +479,7 @@ function capFx(){
 }
 function drawScene(){
   ctx.fillStyle='#101c33';ctx.fillRect(0,0,W,98);
-  const jump=outcome==='GOAL!'?Math.sin(tm*22)*4:0;
+  const jump=crowdJump?Math.sin(tm*22)*4:0;
   for(const d of crowd){ctx.fillStyle=d.c;ctx.fillRect(d.x,d.y+jump*((d.x*7)%2?1:-1),5,5)}
   ctx.fillStyle='#0c6b4a';ctx.fillRect(0,98,W,16);
   ctx.fillStyle='#f2f2f2';ctx.font='bold 11px system-ui';ctx.textAlign='left';
