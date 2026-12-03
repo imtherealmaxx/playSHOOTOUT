@@ -116,8 +116,9 @@ function resetBall(){
 function startMode(m){
   mode=m;role='shoot';pRes=[];cRes=[];goals=0;total=0;streak=0;winner='';hist=[0,0,0];conf=[];
   easyUsed=diff===0;startPerfectWindow();startSaveSession();
-  if(m==='classic'){sfx.whistle();matchTime=0;finalTime=null;matchRun=false;}
+  if(m==='classic'){matchTime=0;finalTime=null;matchRun=false;}
   resetBall();if(m==='endless')nextTurn();else{setNum();state='aim'}
+  if(m==='classic')sfx.whistle();
 }
 const sum=a=>a.filter(Boolean).length;
 
@@ -125,7 +126,14 @@ const sum=a=>a.filter(Boolean).length;
 let AC=null,MS=null,muted=false;
 try{muted=localStorage.getItem('pk_muted')==='1'}catch(e){}
 const soundFiles={kick:'kick.mp3',whistle:'whistle.mp3',net:'net.mp3',save:'save.mp3',miss:'miss.mp3',post:'post.mp3',cheer:'cheer.mp3',groan:'groan.mp3',crowd:'crowd.mp3'};
-const soundCache={},sbuf={};let soundUnlocked=false,ambience=null;
+const soundCache={},sbuf={};let soundUnlocked=false,ambience=null,menuMusic=null,wasMenu=true;
+const MENU_STATES=['menu','modeselect','accolades','settings','pause','quitconfirm'];
+const inMenu=()=>MENU_STATES.includes(state);
+const live=new Set();
+function stopAllSounds(){
+  for(const x of live){try{if(x.stop)x.stop();else{x.pause();x.currentTime=0}}catch(e){}}
+  live.clear();stopAmbience();
+}
 try{AC=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'})}catch(e){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e2){AC=null}}
 async function loadSounds(){
   if(!AC)return;
@@ -135,23 +143,28 @@ async function loadSounds(){
 }
 loadSounds();
 function sound(name,volume=1){
-  if(muted||!soundFiles[name])return;
+  if(muted||inMenu()||!soundFiles[name])return;
   if(AC&&sbuf[name]){
     if(AC.state==='suspended')AC.resume();
     const s=AC.createBufferSource(),g=AC.createGain();
-    s.buffer=sbuf[name];g.gain.value=clamp(volume,0,1);s.connect(g);g.connect(AC.destination);s.start(0);return;
+    s.buffer=sbuf[name];g.gain.value=clamp(volume,0,1);s.connect(g);g.connect(AC.destination);live.add(s);s.onended=()=>live.delete(s);s.start(0);return;
   }
   let base=soundCache[name];
   if(!base){base=new Audio('sounds/'+soundFiles[name]);soundCache[name]=base}
-  try{const a=base.cloneNode();a.volume=clamp(volume,0,1);a.play().catch(()=>{})}catch(e){}
+  try{const a=base.cloneNode();a.volume=clamp(volume,0,1);live.add(a);a.onended=()=>live.delete(a);a.play().catch(()=>{})}catch(e){}
 }
 function startAmbience(){
-  if(muted||!soundUnlocked||ambience)return;
+  if(muted||!soundUnlocked||ambience||inMenu())return;
   try{ambience=new Audio('sounds/crowd.mp3');ambience.loop=true;ambience.volume=.22;ambience.play().catch(()=>{ambience=null});}catch(e){ambience=null}
 }
+function startMenuMusic(){
+  if(muted||!soundUnlocked||menuMusic||!inMenu())return;
+  try{menuMusic=new Audio('sounds/menu.mp3');menuMusic.loop=true;menuMusic.volume=.45;menuMusic.play().catch(()=>{menuMusic=null})}catch(e){menuMusic=null}
+}
+function stopMenuMusic(){if(menuMusic){try{menuMusic.pause();menuMusic.currentTime=0}catch(e){}menuMusic=null}}
 function stopAmbience(){if(ambience){ambience.pause();ambience.currentTime=0;ambience=null}}
-function unlockSounds(){if(AC){if(AC.state==='suspended')AC.resume();try{const b=AC.createBuffer(1,1,22050),n=AC.createBufferSource();n.buffer=b;n.connect(AC.destination);n.start(0)}catch(e){}}if(soundUnlocked)return;soundUnlocked=true;startAmbience();}
-function setMuted(v){muted=!!v;sv('pk_muted',+muted);if(muted)stopAmbience();else startAmbience();}
+function unlockSounds(){if(AC){if(AC.state==='suspended')AC.resume();try{const b=AC.createBuffer(1,1,22050),n=AC.createBufferSource();n.buffer=b;n.connect(AC.destination);n.start(0)}catch(e){}}if(soundUnlocked)return;soundUnlocked=true;startAmbience();startMenuMusic();}
+function setMuted(v){muted=!!v;sv('pk_muted',+muted);if(muted){stopAmbience();stopMenuMusic()}else{startAmbience();startMenuMusic()}}
 function cheer(isCheer,vol){sound(isCheer?'cheer':'groan',vol)}
 const sfx={
   kick(){sound('kick',.85)},
@@ -346,6 +359,8 @@ function wxStep(dt){
 function isFrozen(){return state==='pause'||state==='quitconfirm'||(state==='settings'&&setFrom==='pause')}
 function update(dt){
   if(toastT>0){toastT-=dt;if(toastT<=0){toastT=0;toast=null}}
+  const menuNow=inMenu();
+  if(menuNow!==wasMenu){wasMenu=menuNow;if(menuNow){stopAllSounds();startMenuMusic()}else{stopMenuMusic();startAmbience()}}
   if(isFrozen())return;
   tm+=dt;
   if(matchRun&&['aim','charge','kaim','shot','result'].includes(state))matchTime+=dt;
