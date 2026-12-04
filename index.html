@@ -239,8 +239,8 @@ function buttons(){
     B(255,'Settings',()=>{setFrom='pause';state='settings'},290,220,50),
     B(320,'Quit to menu',()=>{state=mode==='classic'?'quitconfirm':'menu'},290,220,50)];
   if(state==='quitconfirm')return[
-    B(300,'RESUME',()=>{state=resumeState},255,290,50),
-    B(364,'QUIT TO MENU',forfeit,255,290,50)];
+    B(300,'Resume',()=>{state=resumeState},255,290,50),
+    B(364,'Quit to menu',forfeit,255,290,50)];
   if(state==='over')return[
     {x:210,y:350,w:180,h:50,t:'Play again',fn:()=>startMode('classic')},
     {x:410,y:350,w:180,h:50,t:'Menu',fn:()=>{state='menu'}}];
@@ -678,7 +678,7 @@ function render(){
       lab('FULLTIME',180,108,'left');
       text(sum(pRes)+' - '+sum(cRes),180,176,68,'#fff','left');
       glass(498,112,122,36,18,win?'rgba(46,230,166,.14)':'rgba(239,75,92,.14)',col);
-      text(win?'YOU WIN':'YOU LOSE',559,136,14,col);
+      text(win?'YOU WIN':'YOU LOSE.',559,136,14,col);
       [['You',pRes,ACC],['CPU',cRes,'#ef4b5c']].forEach((r,i)=>{
         const y=212+i*50,f=sum(r[1])/Math.max(r[1].length,1);
         text(r[0],180,y,16,'#fff','left');text(sum(r[1])+' / '+r[1].length,620,y,16,'#9aa3b2','right');
